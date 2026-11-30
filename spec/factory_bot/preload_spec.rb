@@ -78,6 +78,26 @@ describe FactoryBot::Preload do
     expect(assets(:asset).name).to eq("Some asset")
   end
 
+  it "defines each helper once, no matter how often it is included" do
+    Module.new { include FactoryBot::Preload::Helpers }
+    helper = FactoryBot::Preload::Helpers.instance_method(:users)
+
+    Module.new { include FactoryBot::Preload::Helpers }
+
+    expect(FactoryBot::Preload::Helpers.instance_method(:users)).to eq(helper)
+  end
+
+  it "defines helpers for models loaded after the first include" do
+    Module.new { include FactoryBot::Preload::Helpers }
+    stub_const("LateModel", Class.new(ActiveRecord::Base) do
+      self.table_name = "users"
+    end)
+
+    mod = Module.new { include FactoryBot::Preload::Helpers }
+
+    expect(Object.new.extend(mod)).to respond_to(:late_models)
+  end
+
   example "association uses preloaded record" do
     expect(build(:skill).user).to eq(users(:john))
   end
