@@ -114,6 +114,30 @@ class PreloadTest < ActiveSupport::TestCase
     refute_respond_to instance, :primary_schema_migrations
   end
 
+  test "defines each helper once, no matter how often it is included" do
+    Module.new { include FactoryBot::Preload::Helpers }
+    helper = FactoryBot::Preload::Helpers.instance_method(:users)
+
+    Module.new { include FactoryBot::Preload::Helpers }
+
+    assert_equal helper, FactoryBot::Preload::Helpers.instance_method(:users)
+  end
+
+  test "defines helpers for models loaded after the first include" do
+    Module.new { include FactoryBot::Preload::Helpers }
+    Object.const_set(:LaterModel, Class.new(ActiveRecord::Base) do
+      self.table_name = "users"
+    end)
+
+    mod = Module.new { include FactoryBot::Preload::Helpers }
+
+    assert_respond_to Object.new.extend(mod), :later_models
+  ensure
+    if Object.const_defined?(:LaterModel)
+      Object.send(:remove_const, :LaterModel)
+    end
+  end
+
   test "processes helper name" do
     FactoryBot::Preload.helper_name = lambda do |_class_name, helper_name|
       helper_name.gsub(/^models_/, "")
